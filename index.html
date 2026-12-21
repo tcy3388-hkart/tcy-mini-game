@@ -1,0 +1,1292 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>2D 像素賽車遊戲</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #20142e;
+        --panel: #fff6e5;
+        --ink: #241b2f;
+        --red: #e52521;
+        --red-dark: #a50e0e;
+        --cream: #fff6e5;
+        --muted: #6d5f78;
+        --btn: #ffffff;
+        --btn-border: #241b2f;
+        --shadow: #120a1d;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #120a1d;
+          --panel: #241b2f;
+          --ink: #fff6e5;
+          --muted: #b8a8c8;
+          --btn: #33254a;
+          --btn-border: #000000;
+          --shadow: #000000;
+        }
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Noto Sans TC", system-ui, sans-serif;
+        background:
+          radial-gradient(circle at 15% 0%, rgba(229,37,33,.35), transparent 34rem),
+          radial-gradient(circle at 90% 100%, rgba(0,120,248,.28), transparent 30rem),
+          var(--bg);
+        color: var(--ink);
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      button { font: inherit; cursor: pointer; min-height: 2.25rem; }
+      button:focus-visible { outline: 3px solid #f8b800; outline-offset: 2px; }
+      .wrap {
+        height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        max-width: 540px;
+        margin: 0 auto;
+        padding: 10px 12px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      /* ---------- HUD ---------- */
+      .hud {
+        background: var(--panel);
+        border: 3px solid var(--btn-border);
+        box-shadow: 0 4px 0 var(--shadow);
+        padding: 7px 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .hearts { font-size: 22px; letter-spacing: 3px; line-height: 1; white-space: nowrap; }
+      .hearts .on { color: var(--red); text-shadow: 2px 2px 0 rgba(0,0,0,.25); }
+      .hearts .off { color: transparent; -webkit-text-stroke: 2px var(--muted); opacity: .55; }
+      .score { text-align: center; line-height: 1.05; }
+      .score .label { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .35em; text-indent: .35em; }
+      .score .value {
+        font-family: "Press Start 2P", monospace;
+        font-size: clamp(17px, 5.4vw, 24px);
+        color: var(--ink);
+      }
+      .score .value small { font-size: .55em; color: var(--muted); }
+      .speed { text-align: right; line-height: 1.15; white-space: nowrap; }
+      .speed .kmh { font-family: "Press Start 2P", monospace; font-size: 14px; color: var(--red); }
+      .speed .best { font-size: 11px; font-weight: 700; color: var(--muted); }
+      /* ---------- settings panel ---------- */
+      .settings {
+        background: var(--panel);
+        border: 3px solid var(--btn-border);
+        box-shadow: 0 4px 0 var(--shadow);
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .set-row {
+        display: flex;
+        align-items: stretch;
+        gap: 6px;
+        flex-wrap: nowrap;
+      }
+      .picker {
+        display: flex;
+        align-items: center;
+        gap: 0;
+        background: var(--btn);
+        border: 2px solid var(--btn-border);
+        padding: 2px;
+      }
+      .picker .cap { font-size: 11.5px; font-weight: 900; padding: 0 3px; white-space: nowrap; }
+      .lane-btn {
+        border: 2px solid transparent;
+        background: transparent;
+        color: var(--ink);
+        font-family: "Press Start 2P", monospace;
+        font-size: 12px;
+        min-width: 29px;
+        padding: 5px 1px;
+      }
+      .lane-btn[aria-pressed="true"] { background: var(--red); color: #fff; border-color: var(--btn-border); }
+      .lane-btn:disabled { opacity: .45; cursor: default; }
+      .speed-picker { flex: 1; }
+      .speed-btn {
+        flex: 1;
+        min-width: 0;
+        border: 2px solid transparent;
+        background: transparent;
+        color: var(--ink);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        padding: 3px 1px;
+        line-height: 1.15;
+      }
+      .speed-btn .speed-name { font-size: 13px; font-weight: 900; white-space: nowrap; }
+      .speed-btn small {
+        font-family: "Press Start 2P", monospace;
+        font-size: 8px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .speed-btn[aria-pressed="true"] { background: var(--red); color: #fff; border-color: var(--btn-border); }
+      .speed-btn[aria-pressed="true"] small { color: #ffd9d6; }
+      .speed-btn:disabled { opacity: .45; cursor: default; }
+      .spacer { flex: 1; }
+      .chip-btn {
+        background: var(--btn);
+        color: var(--ink);
+        border: 2px solid var(--btn-border);
+        box-shadow: 0 2px 0 var(--shadow);
+        font-weight: 900;
+        font-size: 12px;
+        padding: 5px 7px;
+        white-space: nowrap;
+      }
+      .chip-btn:active { transform: translateY(2px); box-shadow: 0 0 0 var(--shadow); }
+      /* ---------- stage ---------- */
+      .stage {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .screen {
+        position: relative;
+        width: min(100%, calc((100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 308px) * 0.7111));
+        min-width: 240px;
+        aspect-ratio: 256 / 360;
+        border: 4px solid #000;
+        box-shadow: 0 6px 0 var(--shadow), 0 0 0 4px var(--red);
+        background: #009400;
+        touch-action: none;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+      .scanlines {
+        position: absolute; inset: 0; pointer-events: none;
+        background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.09) 2px 3px);
+      }
+      .tap-flash {
+        position: absolute; top: 0; bottom: 0; width: 50%;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 54px; color: rgba(255,255,255,.9);
+        text-shadow: 3px 3px 0 rgba(0,0,0,.55);
+        opacity: 0; pointer-events: none;
+        transition: opacity .18s ease;
+      }
+      .tap-flash.left { left: 0; }
+      .tap-flash.right { right: 0; }
+      .tap-flash.show { opacity: 1; transition: none; }
+      /* ---------- overlays ---------- */
+      .overlay {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        text-align: center;
+        padding: 20px 22px;
+        background: rgba(18,10,29,.78);
+        color: var(--cream);
+      }
+      .overlay[hidden] { display: none; }
+      .overlay .kicker {
+        font-family: "Press Start 2P", monospace;
+        font-size: 10px; letter-spacing: .15em; color: #f8b800; margin: 0 0 10px;
+      }
+      .overlay h1 {
+        margin: 0 0 6px;
+        font-size: clamp(34px, 10vw, 46px);
+        font-weight: 900; letter-spacing: .08em;
+        color: #fff;
+        text-shadow: 4px 4px 0 var(--red), 8px 8px 0 rgba(0,0,0,.6);
+      }
+      .overlay h2 {
+        margin: 0 0 8px; font-size: 32px; font-weight: 900; letter-spacing: .08em;
+        text-shadow: 3px 3px 0 var(--red-dark);
+      }
+      .overlay p { margin: 4px 0; font-size: 14.5px; line-height: 1.65; font-weight: 500; }
+      .overlay .keys { font-size: 13px; color: #d9cdea; }
+      .overlay kbd {
+        font-family: "Press Start 2P", monospace; font-size: 10px;
+        background: #fff; color: #241b2f; border: 2px solid #000;
+        box-shadow: 0 2px 0 #000; padding: 2px 5px; margin: 0 1px;
+      }
+      .big-btn {
+        margin-top: 16px;
+        background: var(--red); color: #fff;
+        border: 3px solid #000;
+        box-shadow: 0 5px 0 #000;
+        font-size: 19px; font-weight: 900; letter-spacing: .12em;
+        padding: 12px 34px;
+        min-height: 52px;
+      }
+      .big-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #000; }
+      .final-dist { font-family: "Press Start 2P", monospace; font-size: 30px; color: #f8b800; margin: 6px 0 2px; }
+      .final-dist small { font-size: 13px; }
+      .count-num {
+        font-family: "Press Start 2P", monospace;
+        font-size: 76px; color: #fff;
+        text-shadow: 5px 5px 0 var(--red), 10px 10px 0 rgba(0,0,0,.55);
+      }
+      .overlay.count { background: rgba(18,10,29,.25); pointer-events: none; }
+      /* ---------- bottom steer buttons ---------- */
+      .steer { display: flex; gap: 10px; }
+      .steer-btn {
+        flex: 1;
+        min-height: 52px;
+        background: var(--panel);
+        color: var(--ink);
+        border: 3px solid var(--btn-border);
+        box-shadow: 0 4px 0 var(--shadow);
+        font-size: 19px; font-weight: 900; letter-spacing: .1em;
+        touch-action: none;
+      }
+      .steer-btn .arrow { color: var(--red); font-size: 24px; vertical-align: -2px; }
+      .steer-btn:active, .steer-btn.held { transform: translateY(3px); box-shadow: 0 1px 0 var(--shadow); background: #ffe1de; color: #241b2f; }
+      .hint { text-align: center; font-size: 12px; font-weight: 700; color: #cbbcd9; margin: 0; }
+      @media (max-height: 700px) {
+        .hint { display: none; }
+        .screen {
+          width: min(100%, calc((100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 282px) * 0.7111));
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .tap-flash { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="hud" id="hudSection" aria-label="遊戲狀態">
+        <div class="hearts" id="hearts" aria-label="生命 3 心"></div>
+        <div class="score">
+          <div class="label" id="scoreLabel">距離分數</div>
+          <div class="value"><span id="distance">0</span><small id="distUnit"> 米</small></div>
+        </div>
+        <div class="speed">
+          <div class="kmh"><span id="kmh">70</span> km/h</div>
+          <div class="best"><span id="bestLabel">最高</span> <span id="best">0</span> <span id="bestUnit">米</span></div>
+        </div>
+      </section>
+
+      <section class="settings" id="settingsSection" aria-label="設定">
+        <div class="set-row">
+          <div class="picker" id="lanePicker" role="group" aria-label="賽道線數">
+            <span class="cap" id="laneCap1">賽道</span>
+            <button type="button" class="lane-btn" data-lanes="2" aria-pressed="false">2</button>
+            <button type="button" class="lane-btn" data-lanes="3" aria-pressed="false">3</button>
+            <button type="button" class="lane-btn" data-lanes="4" aria-pressed="true">4</button>
+            <button type="button" class="lane-btn" data-lanes="5" aria-pressed="false">5</button>
+            <span class="cap" id="laneCap2">條線</span>
+          </div>
+          <div class="spacer"></div>
+          <button type="button" class="chip-btn" id="langBtn" aria-label="Switch to English">EN</button>
+          <button type="button" class="chip-btn" id="soundBtn" aria-pressed="true">音效：開</button>
+          <button type="button" class="chip-btn" id="pauseBtn">暫停</button>
+        </div>
+        <div class="set-row">
+          <div class="picker speed-picker" id="speedPicker" role="group" aria-label="開始車速">
+            <span class="cap" id="speedCap">車速</span>
+            <button type="button" class="speed-btn" data-speed="0" aria-pressed="false"><span class="speed-name">慢速</span><small>45 km/h</small></button>
+            <button type="button" class="speed-btn" data-speed="1" aria-pressed="true"><span class="speed-name">中速</span><small>70 km/h</small></button>
+            <button type="button" class="speed-btn" data-speed="2" aria-pressed="false"><span class="speed-name">快速</span><small>100 km/h</small></button>
+            <button type="button" class="speed-btn" data-speed="3" aria-pressed="false"><span class="speed-name">極速</span><small>135 km/h</small></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="stage">
+        <div class="screen" id="screen">
+          <canvas id="game" width="256" height="360" role="img" aria-label="像素賽車遊戲畫面：紅色賽車喺賽道上行駛，避開障礙物"></canvas>
+          <div class="scanlines" aria-hidden="true"></div>
+          <div class="tap-flash left" id="flashLeft" aria-hidden="true">◀</div>
+          <div class="tap-flash right" id="flashRight" aria-hidden="true">▶</div>
+
+          <div class="overlay" id="menuOverlay">
+            <p class="kicker">PIXEL RACING</p>
+            <h1 id="menuTitle">像素賽車</h1>
+            <p id="menuIntro">揀好賽道同車速先開始。架車會自己加速，你淨係要左右避開障礙物。<br />撞一次扣一心，扣晒三心就玩完！</p>
+            <p class="keys" id="menuKeys">手機：撳畫面左邊向左、右邊向右<br />
+            電腦：<kbd>A</kbd> 向左　<kbd>S</kbd>／<kbd>D</kbd> 向右　或 <kbd>←</kbd><kbd>→</kbd></p>
+            <button type="button" class="big-btn" id="startBtn">開始遊戲</button>
+          </div>
+
+          <div class="overlay count" id="countOverlay" hidden>
+            <div class="count-num" id="countNum">3</div>
+          </div>
+
+          <div class="overlay" id="pauseOverlay" hidden>
+            <h2 id="pauseTitle">已暫停</h2>
+            <p id="pauseText">休息下先，架車等緊你。</p>
+            <button type="button" class="big-btn" id="resumeBtn">繼續遊戲</button>
+          </div>
+
+          <div class="overlay" id="overOverlay" hidden>
+            <p class="kicker">GAME OVER</p>
+            <h2 id="overTitle">遊戲結束</h2>
+            <div class="final-dist"><span id="finalDist">0</span><small id="finalUnit"> 米</small></div>
+            <p id="overMsg">今次行咗咁遠。</p>
+            <button type="button" class="big-btn" id="retryBtn">再玩一次</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="steer" id="steerSection" aria-label="左右控制">
+        <button type="button" class="steer-btn" id="leftBtn" aria-label="向左"><span class="arrow">◀</span> <span id="leftLabel">向左</span></button>
+        <button type="button" class="steer-btn" id="rightBtn" aria-label="向右"><span id="rightLabel">向右</span> <span class="arrow">▶</span></button>
+      </section>
+      <p class="hint" id="hint">撳畫面左／右半邊都可以轉線 · 車速開始前揀，之後會慢慢加速</p>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+        var W = 256, H = 360;
+        var ROAD_X = 26, ROAD_W = W - ROAD_X * 2;
+        var PLAYER_Y = 296;
+        var MIN_GAP = 130; // min vertical px between obstacles in the same lane
+        var TARGET_CARS = 3; // traffic cars kept in play, so 2-3 are on screen
+        var CAR_STAGGER = 105; // min vertical px between a new car and any car already out
+        // Scroll px between cone/barrier spawns, by lane count: fewer lanes, fewer extras.
+        var ROAD_OBSTACLE_INTERVAL = { 2: 900, 3: 520, 4: 460, 5: 400 };
+
+        /* Starting-speed presets: start km/h, acceleration, top speed */
+        var SPEED_PRESETS = [
+          { start: 45,  accel: 1.5, max: 105 },
+          { start: 70,  accel: 2.2, max: 145 },
+          { start: 100, accel: 2.8, max: 165 },
+          { start: 135, accel: 3.2, max: 185 }
+        ];
+
+        /* ---------------- language ---------------- */
+        var lang = "zh";
+        var TEXT = {
+          zh: {
+            title: "2D 像素賽車遊戲",
+            hud: "遊戲狀態", settings: "設定", steer: "左右控制",
+            hearts: function (n) { return "生命 " + n + " 心"; },
+            scoreLabel: "距離分數", unit: " 米", bestLabel: "最高", bestUnit: "米",
+            laneGroup: "賽道線數", laneCap1: "賽道", laneCap2: "條線",
+            speedGroup: "開始車速", speedCap: "車速",
+            speedNames: ["慢速", "中速", "快速", "極速"],
+            soundOn: "音效：開", soundOff: "音效：關",
+            pause: "暫停", resume: "繼續",
+            langBtn: "EN", langBtnLabel: "Switch to English",
+            canvas: "像素賽車遊戲畫面：紅色賽車喺賽道上行駛，避開障礙物",
+            menuTitle: "像素賽車",
+            menuIntro: "揀好賽道同車速先開始。架車會自己加速，你淨係要左右避開障礙物。<br />撞一次扣一心，扣晒三心就玩完！",
+            menuKeys: "手機：撳畫面左邊向左、右邊向右<br />電腦：<kbd>A</kbd> 向左　<kbd>S</kbd>／<kbd>D</kbd> 向右　或 <kbd>←</kbd><kbd>→</kbd>",
+            start: "開始遊戲",
+            pauseTitle: "已暫停", pauseText: "休息下先，架車等緊你。", resumeGame: "繼續遊戲",
+            overTitle: "遊戲結束", retry: "再玩一次",
+            overRecord: "新紀錄！今次係行得最遠嘅一次。",
+            overBest: function (n) { return "最高紀錄係 " + n + " 米，再挑戰過啦。"; },
+            left: "向左", right: "向右",
+            hint: "撳畫面左／右半邊都可以轉線 · 車速開始前揀，之後會慢慢加速"
+          },
+          en: {
+            title: "2D Pixel Racing Game",
+            hud: "Game status", settings: "Settings", steer: "Steering controls",
+            hearts: function (n) { return n + (n === 1 ? " heart" : " hearts") + " left"; },
+            scoreLabel: "DISTANCE", unit: " m", bestLabel: "Best", bestUnit: "m",
+            laneGroup: "Number of lanes", laneCap1: "Lanes", laneCap2: "",
+            speedGroup: "Starting speed", speedCap: "Speed",
+            speedNames: ["Slow", "Medium", "Fast", "Turbo"],
+            soundOn: "SFX On", soundOff: "SFX Off",
+            pause: "Pause", resume: "Resume",
+            langBtn: "中文", langBtnLabel: "切換做中文",
+            canvas: "Pixel racing game screen: a red car driving on a track, dodging obstacles",
+            menuTitle: "Pixel Racing",
+            menuIntro: "Pick your lanes and starting speed, then go. The car speeds up on its own — you just steer left and right to dodge.<br />Each crash costs one heart. Lose all three and it's over!",
+            menuKeys: "Phone: tap the left or right half of the screen<br />Computer: <kbd>A</kbd> left　<kbd>S</kbd>/<kbd>D</kbd> right　or <kbd>←</kbd><kbd>→</kbd>",
+            start: "Start Game",
+            pauseTitle: "Paused", pauseText: "Take a breather — your car is waiting.", resumeGame: "Resume",
+            overTitle: "Game Over", retry: "Play Again",
+            overRecord: "New record! That's your longest run yet.",
+            overBest: function (n) { return "Your best is " + n + " m. Try to beat it!"; },
+            left: "Left", right: "Right",
+            hint: "Tap the left or right half of the screen to change lanes · Pick a starting speed, then it keeps speeding up"
+          }
+        };
+        function t() { return TEXT[lang]; }
+
+        var canvas = document.getElementById("game");
+        var ctx = canvas.getContext("2d");
+        ctx.imageSmoothingEnabled = false;
+
+        var heartsEl = document.getElementById("hearts");
+        var distEl = document.getElementById("distance");
+        var kmhEl = document.getElementById("kmh");
+        var bestEl = document.getElementById("best");
+        var screenEl = document.getElementById("screen");
+        var menuOverlay = document.getElementById("menuOverlay");
+        var countOverlay = document.getElementById("countOverlay");
+        var countNum = document.getElementById("countNum");
+        var pauseOverlay = document.getElementById("pauseOverlay");
+        var overOverlay = document.getElementById("overOverlay");
+        var flashLeft = document.getElementById("flashLeft");
+        var flashRight = document.getElementById("flashRight");
+        var pauseBtn = document.getElementById("pauseBtn");
+        var soundBtn = document.getElementById("soundBtn");
+        var langBtn = document.getElementById("langBtn");
+        var laneBtns = Array.prototype.slice.call(document.querySelectorAll(".lane-btn"));
+        var speedBtns = Array.prototype.slice.call(document.querySelectorAll(".speed-btn"));
+
+        var state = "menu"; // menu | countdown | playing | paused | dying | over
+        var lanes = 4;
+        var speedIdx = 1;
+        var playerLane = 1.5;      // float position, in lane units
+        var targetLane = 2;        // integer lane index
+        var hearts = 3;
+        var distance = 0;          // metres = score
+        var best = 0;
+        var kmh = SPEED_PRESETS[speedIdx].start;
+        var scroll = 0;            // px scrolled
+        var obstacles = [];
+        var particles = [];
+        var floaters = [];
+        var coneSpawnIn = 260;     // scroll px until the next cone/barrier
+        var lastCarLane = -1;      // lane of the most recently spawned traffic car
+        var invincibleUntil = 0;
+        var shakeUntil = 0;
+        var countEndAt = 0;
+        var lastCountShown = 0;
+        var lastFinal = 0;
+        var lastWasRecord = false;
+        var elapsed = 0;
+        var lastTs = 0;
+
+        var ENEMY_COLORS = ["#0078f8", "#f8b800", "#b400b4", "#00b8a8", "#f87858", "#58d854"];
+
+        /* ---------------- audio: generated effects only, no music ---------------- */
+        var audioCtx = null, engineOsc = null, engineGain = null, soundOn = true;
+        function ensureAudio() {
+          if (!soundOn) return;
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+        }
+        function beep(freq, dur, type, vol, slideTo) {
+          if (!soundOn || !audioCtx) return;
+          var tNow = audioCtx.currentTime;
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = type || "square";
+          osc.frequency.setValueAtTime(freq, tNow);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, tNow + dur);
+          gain.gain.setValueAtTime(vol || 0.05, tNow);
+          gain.gain.exponentialRampToValueAtTime(0.0001, tNow + dur);
+          osc.connect(gain).connect(audioCtx.destination);
+          osc.start(tNow); osc.stop(tNow + dur + 0.02);
+        }
+        function noiseBurst(dur, vol) {
+          if (!soundOn || !audioCtx) return;
+          var tNow = audioCtx.currentTime;
+          var len = Math.floor(audioCtx.sampleRate * dur);
+          var buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          var data = buffer.getChannelData(0);
+          for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+          var src = audioCtx.createBufferSource();
+          src.buffer = buffer;
+          var gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(vol, tNow);
+          gain.gain.exponentialRampToValueAtTime(0.0001, tNow + dur);
+          var filter = audioCtx.createBiquadFilter();
+          filter.type = "lowpass"; filter.frequency.value = 700;
+          src.connect(filter).connect(gain).connect(audioCtx.destination);
+          src.start(tNow);
+        }
+        function startEngine() {
+          if (!soundOn || !audioCtx || engineOsc) return;
+          engineOsc = audioCtx.createOscillator();
+          engineGain = audioCtx.createGain();
+          engineOsc.type = "sawtooth";
+          engineOsc.frequency.value = 55;
+          engineGain.gain.value = 0.012;
+          var filter = audioCtx.createBiquadFilter();
+          filter.type = "lowpass"; filter.frequency.value = 420;
+          engineOsc.connect(filter).connect(engineGain).connect(audioCtx.destination);
+          engineOsc.start();
+        }
+        function stopEngine() {
+          if (engineOsc) { try { engineOsc.stop(); } catch (e) {} engineOsc = null; engineGain = null; }
+        }
+
+        /* ---------------- helpers ---------------- */
+        function laneW() { return ROAD_W / lanes; }
+        function laneCenter(i) { return ROAD_X + laneW() * (i + 0.5); }
+        function carW() { return Math.min(34, laneW() - 9); }
+        function hash(n) { var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
+        function now() { return performance.now(); }
+        function preset() { return SPEED_PRESETS[speedIdx]; }
+
+        function renderHearts() {
+          var html = "";
+          for (var i = 0; i < 3; i++) {
+            html += '<span class="' + (i < hearts ? "on" : "off") + '">♥</span>';
+          }
+          heartsEl.innerHTML = html;
+          heartsEl.setAttribute("aria-label", t().hearts(hearts));
+        }
+        function renderHud() {
+          distEl.textContent = Math.floor(distance);
+          var driving = state === "playing" || state === "countdown" || state === "paused" || state === "dying";
+          kmhEl.textContent = Math.round(driving ? kmh : preset().start);
+          bestEl.textContent = Math.floor(best);
+        }
+        function renderToggleLabels() {
+          soundBtn.textContent = soundOn ? t().soundOn : t().soundOff;
+          pauseBtn.textContent = state === "paused" ? t().resume : t().pause;
+        }
+        function renderOverMsg() {
+          document.getElementById("overMsg").textContent = lastWasRecord
+            ? t().overRecord
+            : t().overBest(Math.floor(best));
+        }
+        function setSettingsEnabled(enabled) {
+          laneBtns.forEach(function (b) { b.disabled = !enabled; });
+          speedBtns.forEach(function (b) { b.disabled = !enabled; });
+        }
+        function showOverlay(which) {
+          menuOverlay.hidden = which !== "menu";
+          countOverlay.hidden = which !== "count";
+          pauseOverlay.hidden = which !== "pause";
+          overOverlay.hidden = which !== "over";
+        }
+
+        function applyLanguage() {
+          var s = t();
+          document.documentElement.lang = lang === "zh" ? "zh-Hant" : "en";
+          document.title = s.title;
+          document.getElementById("hudSection").setAttribute("aria-label", s.hud);
+          document.getElementById("settingsSection").setAttribute("aria-label", s.settings);
+          document.getElementById("steerSection").setAttribute("aria-label", s.steer);
+          document.getElementById("scoreLabel").textContent = s.scoreLabel;
+          document.getElementById("distUnit").textContent = s.unit;
+          document.getElementById("bestLabel").textContent = s.bestLabel;
+          document.getElementById("bestUnit").textContent = s.bestUnit;
+          document.getElementById("lanePicker").setAttribute("aria-label", s.laneGroup);
+          document.getElementById("laneCap1").textContent = s.laneCap1;
+          var cap2 = document.getElementById("laneCap2");
+          cap2.textContent = s.laneCap2;
+          cap2.style.display = s.laneCap2 ? "" : "none";
+          document.getElementById("speedPicker").setAttribute("aria-label", s.speedGroup);
+          document.getElementById("speedCap").textContent = s.speedCap;
+          speedBtns.forEach(function (btn, i) {
+            btn.querySelector(".speed-name").textContent = s.speedNames[i];
+            btn.setAttribute("aria-label", s.speedNames[i] + " " + SPEED_PRESETS[i].start + " km/h");
+          });
+          langBtn.textContent = s.langBtn;
+          langBtn.setAttribute("aria-label", s.langBtnLabel);
+          canvas.setAttribute("aria-label", s.canvas);
+          document.getElementById("menuTitle").textContent = s.menuTitle;
+          document.getElementById("menuIntro").innerHTML = s.menuIntro;
+          document.getElementById("menuKeys").innerHTML = s.menuKeys;
+          document.getElementById("startBtn").textContent = s.start;
+          document.getElementById("pauseTitle").textContent = s.pauseTitle;
+          document.getElementById("pauseText").textContent = s.pauseText;
+          document.getElementById("resumeBtn").textContent = s.resumeGame;
+          document.getElementById("overTitle").textContent = s.overTitle;
+          document.getElementById("finalUnit").textContent = s.unit;
+          document.getElementById("retryBtn").textContent = s.retry;
+          document.getElementById("leftLabel").textContent = s.left;
+          document.getElementById("rightLabel").textContent = s.right;
+          document.getElementById("leftBtn").setAttribute("aria-label", s.left);
+          document.getElementById("rightBtn").setAttribute("aria-label", s.right);
+          document.getElementById("hint").textContent = s.hint;
+          renderHearts();
+          renderToggleLabels();
+          renderHud();
+          if (state === "over") renderOverMsg();
+        }
+
+        /* ---------------- game flow ---------------- */
+        function resetRun() {
+          hearts = 3;
+          distance = 0;
+          kmh = preset().start;
+          obstacles = [];
+          particles = [];
+          floaters = [];
+          coneSpawnIn = 260;
+          lastCarLane = -1;
+          invincibleUntil = 0;
+          targetLane = Math.floor(lanes / 2);
+          playerLane = targetLane;
+          renderHearts();
+          renderHud();
+        }
+        function startGame() {
+          ensureAudio();
+          resetRun();
+          seedTraffic();
+          state = "countdown";
+          countEndAt = now() + 1350;
+          lastCountShown = 4;
+          showOverlay("count");
+          setSettingsEnabled(false);
+          renderToggleLabels();
+          renderHud();
+        }
+        function beginDriving() {
+          state = "playing";
+          showOverlay(null);
+          ensureAudio();
+          startEngine();
+          beep(880, 0.22, "square", 0.055);
+        }
+        function pauseGame() {
+          if (state !== "playing" && state !== "countdown") return;
+          state = "paused";
+          stopEngine();
+          showOverlay("pause");
+          renderToggleLabels();
+        }
+        function resumeGame() {
+          if (state !== "paused") return;
+          ensureAudio();
+          state = "playing";
+          showOverlay(null);
+          startEngine();
+          renderToggleLabels();
+        }
+        function gameOver() {
+          state = "over";
+          stopEngine();
+          lastFinal = Math.floor(distance);
+          lastWasRecord = lastFinal > best;
+          if (lastWasRecord) best = lastFinal;
+          document.getElementById("finalDist").textContent = lastFinal;
+          renderOverMsg();
+          showOverlay("over");
+          setSettingsEnabled(true);
+          renderToggleLabels();
+          renderHud();
+          beep(392, 0.16, "square", 0.05);
+          setTimeout(function () { beep(311, 0.16, "square", 0.05); }, 170);
+          setTimeout(function () { beep(233, 0.34, "square", 0.055); }, 340);
+        }
+        function toMenu() {
+          state = "menu";
+          stopEngine();
+          resetRun();
+          showOverlay("menu");
+          setSettingsEnabled(true);
+          renderToggleLabels();
+          renderHud();
+        }
+
+        function flash(dir) {
+          var el = dir < 0 ? flashLeft : flashRight;
+          el.classList.add("show");
+          setTimeout(function () { el.classList.remove("show"); }, 130);
+        }
+        function move(dir) {
+          if (state !== "playing") return;
+          var next = Math.max(0, Math.min(lanes - 1, targetLane + dir));
+          flash(dir);
+          if (next !== targetLane) {
+            targetLane = next;
+            ensureAudio();
+            beep(dir < 0 ? 520 : 660, 0.07, "square", 0.028, dir < 0 ? 380 : 880);
+          } else {
+            beep(180, 0.06, "square", 0.02);
+          }
+        }
+
+        /* ---------------- obstacles ----------------
+           Traffic cars are topped up continuously so 2-3 stay on screen,
+           staggered well apart instead of bunching. Cones and barriers
+           spawn on their own timer, a little denser than before. Every
+           spawn is checked so it can never complete a wall across all
+           lanes at the moment it reaches the player. */
+        function relSpeed(type) { return type === "car" ? 0.58 : 0.9; }
+        function obstacleHalfH(type) {
+          var cw = carW();
+          return type === "car" ? cw * 0.86 : (type === "cone" ? 13 : 10);
+        }
+        // Arrival at the player, measured in scroll px so checks hold at any speed.
+        function arrivalScroll(y, type) { return (PLAYER_Y - y) / relSpeed(type); }
+        function halfWindowScroll(type) {
+          return (obstacleHalfH(type) + carW() * 0.78) / relSpeed(type);
+        }
+        function effectiveArrivalScroll(lane, y, type) {
+          // A cone or barrier behind a car catches up and queues at the
+          // minimum gap, so it reaches the player later than its own speed
+          // suggests. Project that queued arrival instead.
+          var arrive = arrivalScroll(y, type);
+          if (type !== "car") {
+            obstacles.forEach(function (o) {
+              if (o.lane === lane && o.type === "car" && o.y > y) {
+                var queued = arrivalScroll(o.y, "car") + MIN_GAP / relSpeed("car");
+                if (queued > arrive) arrive = queued;
+              }
+            });
+          }
+          return arrive;
+        }
+        function wouldBlockAll(lane, y, type) {
+          // True if every other lane already has an obstacle whose collision
+          // window overlaps this one's, leaving nowhere to steer.
+          var arrive = effectiveArrivalScroll(lane, y, type);
+          var half = halfWindowScroll(type);
+          var margin = 0.12 * kmh * 2.05; // room to finish a lane change
+          for (var l = 0; l < lanes; l++) {
+            if (l === lane) continue;
+            var blocked = obstacles.some(function (o) {
+              return o.lane === l &&
+                Math.abs(effectiveArrivalScroll(o.lane, o.y, o.type) - arrive) <
+                  halfWindowScroll(o.type) + half + margin;
+            });
+            if (!blocked) return false;
+          }
+          return true;
+        }
+        function laneClear(lane, y) {
+          return !obstacles.some(function (o) {
+            return o.lane === lane && Math.abs(o.y - y) < MIN_GAP;
+          });
+        }
+        function shuffledLanes() {
+          var order = [];
+          for (var i = 0; i < lanes; i++) order.push(i);
+          for (var s = order.length - 1; s > 0; s--) {
+            var j = Math.floor(Math.random() * (s + 1));
+            var tmp = order[s]; order[s] = order[j]; order[j] = tmp;
+          }
+          return order;
+        }
+        function addObstacle(lane, y, type) {
+          obstacles.push({
+            lane: lane,
+            y: y,
+            type: type,
+            color: ENEMY_COLORS[Math.floor(Math.random() * ENEMY_COLORS.length)],
+            hit: false
+          });
+        }
+        function seedTraffic() {
+          // Three cars staggered 150px apart: two visible at the whistle,
+          // the third rolling in. The nearest one never starts in the
+          // player's lane.
+          var order = shuffledLanes().filter(function (l) { return l !== targetLane; });
+          var seedLanes = [order[0]];
+          for (var i = 0; i < lanes && seedLanes.length < TARGET_CARS; i++) {
+            if (seedLanes.indexOf(i) === -1) seedLanes.push(i);
+          }
+          while (seedLanes.length < TARGET_CARS) seedLanes.push(order[0]);
+          var seedY = [135, -15, -165];
+          for (var c = 0; c < TARGET_CARS; c++) addObstacle(seedLanes[c], seedY[c], "car");
+          lastCarLane = seedLanes[TARGET_CARS - 1];
+        }
+        function trySpawnCar() {
+          var y = -34;
+          // Keep new cars staggered from the ones already out, so traffic
+          // spreads down the road instead of driving abreast.
+          var tooClose = obstacles.some(function (o) {
+            return o.type === "car" && Math.abs(o.y - y) < CAR_STAGGER;
+          });
+          if (tooClose) return false;
+          var order = shuffledLanes();
+          // Prefer a different lane from the previous car for variety.
+          order.sort(function (a, b) {
+            return (a === lastCarLane ? 1 : 0) - (b === lastCarLane ? 1 : 0);
+          });
+          for (var i = 0; i < order.length; i++) {
+            var lane = order[i];
+            if (laneClear(lane, y) && !wouldBlockAll(lane, y, "car")) {
+              addObstacle(lane, y, "car");
+              lastCarLane = lane;
+              return true;
+            }
+          }
+          return false;
+        }
+        function trySpawnRoadObstacle() {
+          var extras = obstacles.filter(function (o) { return o.type !== "car"; }).length;
+          if (extras >= 3) return false;
+          var y = -24;
+          var type = Math.random() < 0.58 ? "cone" : "barrier";
+          var order = shuffledLanes();
+          var fallback = -1;
+          for (var i = 0; i < order.length; i++) {
+            var lane = order[i];
+            if (!laneClear(lane, y) || wouldBlockAll(lane, y, type)) continue;
+            // At most one cone/barrier per lane, so they never queue in a
+            // chain behind a car.
+            var laneHasExtra = obstacles.some(function (o) {
+              return o.lane === lane && o.type !== "car";
+            });
+            if (laneHasExtra) continue;
+            // Prefer a lane with no car just ahead, so the cone does not
+            // end up tailgating it at the minimum gap.
+            var carAhead = obstacles.some(function (o) {
+              return o.type === "car" && o.lane === lane && o.y > y && o.y - y < 250;
+            });
+            if (!carAhead) { addObstacle(lane, y, type); return true; }
+            if (fallback === -1) fallback = lane;
+          }
+          if (fallback !== -1) { addObstacle(fallback, y, type); return true; }
+          return false;
+        }
+        function maintainTraffic(scrollDelta) {
+          // Top traffic back up to three cars whenever one leaves or is hit.
+          var cars = obstacles.filter(function (o) {
+            return o.type === "car" && o.y < H + 35;
+          }).length;
+          while (cars < TARGET_CARS && trySpawnCar()) cars++;
+          coneSpawnIn -= scrollDelta;
+          if (coneSpawnIn <= 0) {
+            if (trySpawnRoadObstacle()) {
+              var speedFactor = Math.max(0.85, Math.min(1.1, 1 - (kmh - 70) * 0.001));
+              coneSpawnIn = ROAD_OBSTACLE_INTERVAL[lanes] * speedFactor *
+                (0.82 + Math.random() * 0.4);
+            } else {
+              coneSpawnIn = 40; // no fair spot yet; retry a little further on
+            }
+          }
+        }
+
+        function crash(obs) {
+          obs.hit = true;
+          hearts -= 1;
+          renderHearts();
+          invincibleUntil = now() + 1600;
+          shakeUntil = now() + 320;
+          kmh = Math.max(38, kmh * 0.55);
+          noiseBurst(0.28, 0.16);
+          beep(160, 0.3, "sawtooth", 0.07, 55);
+          var pxPos = laneCenter(playerLane);
+          for (var i = 0; i < 22; i++) {
+            particles.push({
+              x: pxPos, y: PLAYER_Y - 14,
+              vx: (Math.random() - 0.5) * 190,
+              vy: (Math.random() - 0.75) * 190,
+              life: 0.45 + Math.random() * 0.4,
+              color: ["#f8b800", "#e52521", "#ffffff", "#585858"][i % 4],
+              size: 2 + Math.floor(Math.random() * 3)
+            });
+          }
+          floaters.push({ x: pxPos, y: PLAYER_Y - 46, text: "-1 ♥", life: 1.0, color: "#ff6b6b" });
+          if (navigator.vibrate) navigator.vibrate(90);
+          if (hearts <= 0) {
+            setTimeout(gameOver, 650);
+            state = "dying";
+            stopEngine();
+          }
+        }
+
+        /* ---------------- update ---------------- */
+        function update(dt) {
+          elapsed += dt;
+          if (state === "menu" || state === "over") {
+            scroll += dt * 55; // gentle idle scroll behind overlay
+            return;
+          }
+          if (state === "countdown") {
+            var remain = countEndAt - now();
+            var shown = Math.max(1, Math.ceil(remain / 450));
+            if (shown !== lastCountShown && remain > 0) {
+              lastCountShown = shown;
+              countNum.textContent = shown;
+              beep(440, 0.12, "square", 0.05);
+            }
+            if (remain <= 0) beginDriving();
+            return;
+          }
+          if (state !== "playing" && state !== "dying") return;
+
+          if (state === "playing") {
+            kmh = Math.min(preset().max, kmh + dt * preset().accel);
+            distance += (kmh / 3.6) * dt;
+          }
+          var scrollSpeed = kmh * 2.05; // px per second
+          scroll += scrollSpeed * dt;
+          if (engineOsc) engineOsc.frequency.value = 42 + kmh * 0.62;
+
+          // player glides toward target lane
+          var diff = targetLane - playerLane;
+          var step = 6.5 * dt;
+          if (Math.abs(diff) <= step) playerLane = targetLane;
+          else playerLane += Math.sign(diff) * step;
+
+          // spawning: keep 2-3 cars in play, plus a steady trickle of
+          // cones and barriers
+          if (state === "playing") maintainTraffic(scrollSpeed * dt);
+
+          // obstacles move toward player; enemy cars drive the same way, slower
+          var cw = carW();
+          for (var i = obstacles.length - 1; i >= 0; i--) {
+            var o = obstacles[i];
+            o.y += scrollSpeed * relSpeed(o.type) * dt;
+            if (o.y > H + 70) { obstacles.splice(i, 1); continue; }
+            if (state === "playing" && !o.hit && now() > invincibleUntil) {
+              var oh = o.type === "car" ? cw * 1.72 : (o.type === "cone" ? 26 : 20);
+              var laneGap = Math.abs(playerLane - o.lane);
+              var yGap = Math.abs(o.y - PLAYER_Y);
+              if (laneGap < 0.52 && yGap < (oh / 2 + cw * 0.78)) {
+                crash(o);
+                obstacles.splice(i, 1);
+              }
+            }
+          }
+
+          // keep a comfortable gap: nothing may tailgate in the same lane
+          var sorted = obstacles.slice().sort(function (a, b) {
+            return a.lane - b.lane || b.y - a.y;
+          });
+          for (var s = 1; s < sorted.length; s++) {
+            var front = sorted[s - 1], rear = sorted[s];
+            if (front.lane === rear.lane && front.y - rear.y < MIN_GAP) {
+              rear.y = front.y - MIN_GAP;
+            }
+          }
+
+          // particles & floaters
+          for (var p = particles.length - 1; p >= 0; p--) {
+            var pt = particles[p];
+            pt.life -= dt;
+            pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+            pt.vy += 260 * dt;
+            if (pt.life <= 0) particles.splice(p, 1);
+          }
+          for (var f = floaters.length - 1; f >= 0; f--) {
+            floaters[f].life -= dt;
+            floaters[f].y -= 34 * dt;
+            if (floaters[f].life <= 0) floaters.splice(f, 1);
+          }
+          renderHud();
+        }
+
+        /* ---------------- drawing ---------------- */
+        function px(x, y, w, h, color) {
+          ctx.fillStyle = color;
+          ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+        }
+
+        function drawCar(cx, cy, w, body, isPlayer, tilt) {
+          var h = w * 1.72;
+          var x = cx - w / 2, y = cy - h / 2;
+          var u = w / 16; // pixel unit
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(tilt || 0);
+          ctx.translate(-cx, -cy);
+          // shadow
+          px(x + 2, y + h - 3, w, 5, "rgba(0,0,0,.35)");
+          // wheels
+          px(x - u * 0.7, y + u * 3.4, u * 2, u * 4.6, "#101010");
+          px(x + w - u * 1.3, y + u * 3.4, u * 2, u * 4.6, "#101010");
+          px(x - u * 0.7, y + h - u * 8, u * 2, u * 4.6, "#101010");
+          px(x + w - u * 1.3, y + h - u * 8, u * 2, u * 4.6, "#101010");
+          // body
+          px(x + u, y, w - u * 2, h, body);
+          px(x, y + u * 4, w, h - u * 9, body);
+          // nose shading + racing stripe
+          px(x + u, y, w - u * 2, u * 2.2, "rgba(255,255,255,.28)");
+          if (isPlayer) {
+            px(cx - u * 1.6, y, u * 3.2, h, "#ffffff");
+            px(cx - u * 0.55, y, u * 1.1, h, "#f8b800");
+          }
+          // windshield + cabin + rear window
+          px(x + u * 2.4, y + u * 6.4, w - u * 4.8, u * 3.4, "#9adcff");
+          px(x + u * 2.4, y + u * 9.8, w - u * 4.8, u * 6.4, "#1c2b4a");
+          px(x + u * 3.4, y + u * 10.8, w - u * 6.8, u * 4.4, "#2e4a7a");
+          px(x + u * 2.4, y + u * 16.2, w - u * 4.8, u * 2.6, "#9adcff");
+          // spoiler
+          px(x - u * 0.4, y + h - u * 3.4, w + u * 0.8, u * 2.4, isPlayer ? "#7a0d0d" : "rgba(0,0,0,.45)");
+          // headlights / taillights
+          px(x + u * 1.4, y + u * 0.8, u * 2.6, u * 1.8, "#fff6b0");
+          px(x + w - u * 4, y + u * 0.8, u * 2.6, u * 1.8, "#fff6b0");
+          px(x + u * 1.4, y + h - u * 1.9, u * 2.8, u * 1.6, "#ff2a2a");
+          px(x + w - u * 4.2, y + h - u * 1.9, u * 2.8, u * 1.6, "#ff2a2a");
+          ctx.restore();
+        }
+
+        function drawCone(cx, cy) {
+          px(cx - 9, cy + 9, 18, 4, "rgba(0,0,0,.3)");
+          px(cx - 10, cy + 7, 20, 5, "#c33d00");
+          px(cx - 7, cy + 1, 14, 7, "#f86a00");
+          px(cx - 5, cy - 4, 10, 5, "#ffffff");
+          px(cx - 3, cy - 11, 6, 7, "#f86a00");
+          px(cx - 1.5, cy - 14, 3, 3, "#ffb060");
+        }
+        function drawBarrier(cx, cy, w) {
+          var x = cx - w / 2;
+          px(x, cy + 7, w, 4, "rgba(0,0,0,.3)");
+          px(x, cy - 9, w, 17, "#f4f4f4");
+          ctx.save();
+          ctx.beginPath(); ctx.rect(x, cy - 9, w, 17); ctx.clip();
+          ctx.fillStyle = "#e52521";
+          for (var i = -1; i < 6; i++) {
+            var bx = x + i * 14;
+            ctx.beginPath();
+            ctx.moveTo(bx, cy + 8); ctx.lineTo(bx + 8, cy - 9);
+            ctx.lineTo(bx + 15, cy - 9); ctx.lineTo(bx + 7, cy + 8);
+            ctx.closePath(); ctx.fill();
+          }
+          ctx.restore();
+          px(x, cy - 9, w, 2, "#101010");
+          px(x, cy + 6, w, 2, "#101010");
+          px(x + 3, cy + 8, 5, 6, "#585858");
+          px(x + w - 8, cy + 8, 5, 6, "#585858");
+        }
+
+        function drawScenery() {
+          // grass bands
+          var band = 28;
+          var off = Math.floor(scroll) % (band * 2);
+          for (var y = -band * 2; y < H + band; y += band) {
+            var idx = Math.round((y + scroll) / band);
+            px(0, y + off - band, W, band, idx % 2 === 0 ? "#00a800" : "#009400");
+          }
+          // road
+          px(ROAD_X, 0, ROAD_W, H, "#3c3c44");
+          px(ROAD_X, 0, 3, H, "rgba(255,255,255,.14)");
+          // asphalt speckles
+          for (var s = 0; s < 46; s++) {
+            var seg = Math.floor(scroll / 26) + s;
+            var sy = (s * 26 - (Math.floor(scroll) % 26));
+            var sx = ROAD_X + 8 + hash(seg * 3.7) * (ROAD_W - 16);
+            px(sx, sy, 3, 2, hash(seg) > 0.5 ? "#4a4a54" : "#303038");
+          }
+          // rumble strips
+          var rumble = 18;
+          var roff = Math.floor(scroll) % (rumble * 2);
+          for (var ry = -rumble * 2; ry < H + rumble; ry += rumble) {
+            var ridx = Math.round((ry + scroll) / rumble);
+            var col = ridx % 2 === 0 ? "#e52521" : "#fcfcfc";
+            px(ROAD_X - 6, ry + roff - rumble, 6, rumble, col);
+            px(ROAD_X + ROAD_W, ry + roff - rumble, 6, rumble, col);
+          }
+          // lane dashes
+          var dashH = 20, dashGap = 16;
+          var doff = Math.floor(scroll) % (dashH + dashGap);
+          ctx.fillStyle = "#fcfcfc";
+          for (var l = 1; l < lanes; l++) {
+            var lx = ROAD_X + laneW() * l - 2;
+            for (var dy = -dashH - dashGap; dy < H + dashH; dy += dashH + dashGap) {
+              ctx.fillRect(Math.round(lx), dy + doff, 4, dashH);
+            }
+          }
+          // roadside trees / rocks / flowers
+          var segH = 52;
+          var firstSeg = Math.floor(scroll / segH);
+          for (var i = -1; i < H / segH + 2; i++) {
+            var segIdx = firstSeg + i;
+            var yy = i * segH + (scroll % segH) - segH + 14;
+            [0, 1].forEach(function (side) {
+              var hsh = hash(segIdx * 13.3 + side * 71.7);
+              var gx = side === 0 ? 13 : W - 13;
+              if (hsh < 0.52) {
+                // pixel tree
+                px(gx - 2, yy + 6, 4, 7, "#7a4a21");
+                px(gx - 8, yy - 6, 16, 9, "#005c00");
+                px(gx - 6, yy - 12, 12, 8, "#007c00");
+                px(gx - 3, yy - 16, 6, 6, "#00a800");
+                px(gx - 5, yy - 9, 3, 3, "#58d854");
+              } else if (hsh < 0.74) {
+                px(gx - 6, yy, 12, 7, "#8a8a96");
+                px(gx - 4, yy - 4, 8, 5, "#b0b0bc");
+              } else if (hsh < 0.9) {
+                px(gx - 5, yy, 3, 3, "#ff8ac2");
+                px(gx + 3, yy + 5, 3, 3, "#f8b800");
+                px(gx - 1, yy + 9, 3, 3, "#ffffff");
+              }
+            });
+          }
+        }
+
+        function draw() {
+          ctx.save();
+          if (now() < shakeUntil) {
+            ctx.translate((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7);
+          }
+          drawScenery();
+          var cw = carW();
+          obstacles.forEach(function (o) {
+            var cx = laneCenter(o.lane);
+            if (o.type === "car") drawCar(cx, o.y, cw, o.color, false, 0);
+            else if (o.type === "cone") drawCone(cx, o.y);
+            else drawBarrier(cx, o.y, Math.min(laneW() - 8, 52));
+          });
+          // player (blink while invincible)
+          var blinking = now() < invincibleUntil && Math.floor(now() / 95) % 2 === 0 && state === "playing";
+          if (!blinking) {
+            var tilt = Math.max(-0.14, Math.min(0.14, (targetLane - playerLane) * 0.16));
+            drawCar(laneCenter(playerLane), PLAYER_Y, cw, "#e52521", true, tilt);
+          }
+          if (now() < invincibleUntil && state === "playing") {
+            ctx.strokeStyle = "rgba(248,184,0,.85)";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 4]);
+            ctx.strokeRect(laneCenter(playerLane) - cw / 2 - 5, PLAYER_Y - cw * 0.86 - 5, cw + 10, cw * 1.72 + 10);
+            ctx.setLineDash([]);
+          }
+          particles.forEach(function (p) { px(p.x, p.y, p.size, p.size, p.color); });
+          floaters.forEach(function (f) {
+            ctx.font = "bold 15px 'Noto Sans TC', sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "rgba(0,0,0,.65)";
+            ctx.fillText(f.text, f.x + 2, f.y + 2);
+            ctx.fillStyle = f.color;
+            ctx.fillText(f.text, f.x, f.y);
+          });
+          ctx.restore();
+        }
+
+        function frame(ts) {
+          if (!lastTs) lastTs = ts;
+          var dt = Math.min(0.05, (ts - lastTs) / 1000);
+          lastTs = ts;
+          if (state !== "paused") update(dt);
+          draw();
+          requestAnimationFrame(frame);
+        }
+
+        /* ---------------- input ---------------- */
+        function pressHold(el, dir) {
+          var timer = null, repeater = null;
+          function start(e) {
+            e.preventDefault();
+            el.classList.add("held");
+            ensureAudio();
+            move(dir);
+            timer = setTimeout(function () {
+              repeater = setInterval(function () { move(dir); }, 240);
+            }, 380);
+          }
+          function end() {
+            el.classList.remove("held");
+            clearTimeout(timer); clearInterval(repeater);
+          }
+          el.addEventListener("pointerdown", start);
+          el.addEventListener("pointerup", end);
+          el.addEventListener("pointerleave", end);
+          el.addEventListener("pointercancel", end);
+          el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        }
+        pressHold(document.getElementById("leftBtn"), -1);
+        pressHold(document.getElementById("rightBtn"), 1);
+
+        // tap left / right half of the screen
+        var screenHold = null, screenRepeat = null;
+        screenEl.addEventListener("pointerdown", function (e) {
+          if (state !== "playing") return;
+          if (e.target.closest("button")) return;
+          var rect = screenEl.getBoundingClientRect();
+          var dir = (e.clientX - rect.left) < rect.width / 2 ? -1 : 1;
+          ensureAudio();
+          move(dir);
+          clearTimeout(screenHold); clearInterval(screenRepeat);
+          screenHold = setTimeout(function () {
+            screenRepeat = setInterval(function () { move(dir); }, 240);
+          }, 380);
+        });
+        ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) {
+          screenEl.addEventListener(ev, function () {
+            clearTimeout(screenHold); clearInterval(screenRepeat);
+          });
+        });
+        screenEl.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+        document.addEventListener("keydown", function (e) {
+          var k = e.key.toLowerCase();
+          if (k === "arrowleft" || k === "a") { e.preventDefault(); ensureAudio(); move(-1); }
+          else if (k === "arrowright" || k === "d" || k === "s") { e.preventDefault(); ensureAudio(); move(1); }
+          else if (k === " " || k === "enter") {
+            e.preventDefault();
+            if (state === "menu" || state === "over") startGame();
+            else if (state === "paused") resumeGame();
+            else if (state === "playing") pauseGame();
+          } else if (k === "p" || k === "escape") {
+            if (state === "playing" || state === "countdown") pauseGame();
+            else if (state === "paused") resumeGame();
+          }
+        });
+
+        document.getElementById("startBtn").addEventListener("click", startGame);
+        document.getElementById("retryBtn").addEventListener("click", startGame);
+        document.getElementById("resumeBtn").addEventListener("click", resumeGame);
+        pauseBtn.addEventListener("click", function () {
+          if (state === "playing" || state === "countdown") pauseGame();
+          else if (state === "paused") resumeGame();
+        });
+        soundBtn.addEventListener("click", function () {
+          soundOn = !soundOn;
+          soundBtn.setAttribute("aria-pressed", String(soundOn));
+          renderToggleLabels();
+          if (!soundOn) stopEngine();
+          else { ensureAudio(); if (state === "playing") startEngine(); }
+        });
+        langBtn.addEventListener("click", function () {
+          lang = lang === "zh" ? "en" : "zh";
+          ensureAudio();
+          beep(760, 0.06, "square", 0.03);
+          applyLanguage();
+        });
+        laneBtns.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            lanes = parseInt(btn.getAttribute("data-lanes"), 10);
+            laneBtns.forEach(function (b) {
+              b.setAttribute("aria-pressed", String(b === btn));
+            });
+            ensureAudio();
+            beep(700, 0.06, "square", 0.03);
+            if (state === "menu" || state === "over") {
+              targetLane = Math.floor(lanes / 2);
+              playerLane = targetLane;
+              obstacles = [];
+              if (state === "over") toMenu();
+            }
+          });
+        });
+        speedBtns.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            speedIdx = parseInt(btn.getAttribute("data-speed"), 10);
+            speedBtns.forEach(function (b) {
+              b.setAttribute("aria-pressed", String(b === btn));
+            });
+            ensureAudio();
+            beep(560 + speedIdx * 140, 0.07, "square", 0.03);
+            if (state === "menu" || state === "over") {
+              kmh = preset().start;
+              renderHud();
+            }
+          });
+        });
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden && (state === "playing" || state === "countdown")) pauseGame();
+        });
+
+        applyLanguage();
+        resetRun();
+        renderHud();
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>
